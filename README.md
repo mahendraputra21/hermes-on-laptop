@@ -127,3 +127,56 @@ Get-Content "$env:USERPROFILE\.hermes\logs\gateway.log" -Tail 20
 Get-Content "$env:USERPROFILE\.hermes\logs\9router.log" -Tail 20
 
 ```
+
+---
+
+## Tahap 7: Uninstall (Hapus Semua)
+
+Jalankan di **PowerShell**, urut dari atas. Semua perintah aman diulang — tidak error kalau targetnya sudah tidak ada.
+
+**1. Matikan proses yang berjalan**
+
+```powershell
+Get-CimInstance Win32_Process | Where-Object {
+    $_.CommandLine -like "*hermes*" -or $_.CommandLine -like "*9router*"
+} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+```
+
+**2. Hapus hook auto-start dari profil PowerShell**
+
+```powershell
+$p = $PROFILE
+(Get-Content $p) | Where-Object { $_ -notmatch 'hermes-native\\autostart\.ps1' } | Set-Content $p
+Remove-Item "$env:USERPROFILE\hermes-native\autostart.ps1" -Force -ErrorAction SilentlyContinue
+```
+
+**3. Uninstall paket 9Router**
+
+```powershell
+npm uninstall -g 9router
+```
+
+**4. Backup data Hermes dulu (disarankan)**
+
+Folder `.hermes` berisi riwayat chat, memory, skill, dan token bot. Kalau mau disimpan:
+
+```powershell
+Copy-Item "$env:USERPROFILE\.hermes" "$env:USERPROFILE\hermes-backup-$(Get-Date -Format yyyyMMdd)" -Recurse
+```
+
+**5. Hapus folder**
+
+```powershell
+Remove-Item "$env:USERPROFILE\hermes-native" -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item "$env:USERPROFILE\.hermes" -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item "$env:USERPROFILE\.9router" -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item "$env:USERPROFILE\AppData\Roaming\9router" -Recurse -Force -ErrorAction SilentlyContinue
+```
+
+**6. Hapus bot Telegram (opsional)**
+
+Chat `@BotFather` -> `/deletebot` -> pilih bot laptop. Bot mati permanen dan token tidak bisa dipakai lagi.
+
+*Verifikasi:* buka PowerShell baru — tidak ada output `[AutoStart]`; `Test-Path "$env:USERPROFILE\hermes-native"` menghasilkan `False`.
+
+> Catatan: langkah 5 menghapus `.hermes\.env` yang berisi API key 9Router dan token Telegram. Kalau nanti install ulang, Tahap 2 dan Tahap 5 harus dijalankan lagi.
